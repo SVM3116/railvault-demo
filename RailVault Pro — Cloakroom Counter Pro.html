@@ -1,0 +1,2086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RailVault Pro — Cloakroom Counter Pro</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            rail: {
+              950: '#070d19',
+              900: '#0f172a',
+              800: '#1e293b',
+              700: '#334155',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- QRCode.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    html, body {
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #f1f5f9;
+    }
+
+    /* Subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+
+    /* 80mm Thermal Printer Styles */
+    @media print {
+      @page {
+        size: 80mm auto;
+        margin: 2mm;
+      }
+      body * {
+        visibility: hidden !important;
+      }
+      .print-active, .print-active * {
+        visibility: visible !important;
+      }
+      .print-active {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 76mm !important;
+        max-width: 76mm !important;
+        padding: 3mm !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+        border: none !important;
+        overflow: visible !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="text-slate-900 min-h-screen flex flex-col pb-20 md:pb-8">
+
+  <!-- ==================== STICKY TOP BAR ==================== -->
+  <header class="sticky top-0 z-40 bg-rail-900 text-white shadow-lg border-b border-slate-800 no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand & Station -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center shrink-0">
+          <i data-lucide="luggage" class="w-5 h-5 text-emerald-400"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="font-black tracking-tight text-base sm:text-lg leading-none">RailVault</span>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-md border border-emerald-500/30">PRO</span>
+          </div>
+          <p id="hdr-station-name" class="text-[11px] sm:text-xs text-slate-300 truncate mt-0.5 font-medium">Belagavi Railway Station — Cloakroom #1</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Shift, Network, Language, Role, Reset -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+        <!-- Shift Switcher -->
+        <button onclick="cycleShift()" title="Switch active shift" class="h-10 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span id="hdr-shift-label">Morning Shift</span>
+        </button>
+
+        <!-- Online/Offline Pill -->
+        <div id="hdr-network-pill" class="h-10 px-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5">
+          <span id="hdr-network-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="hdr-network-text" class="hidden sm:inline">Online</span>
+        </div>
+
+        <!-- Language Switcher -->
+        <div class="flex items-center bg-slate-800 rounded-xl p-0.5 border border-slate-700">
+          <button onclick="setLanguage('en')" data-lang="en" class="lang-btn h-9 px-2 rounded-lg text-[11px] font-extrabold transition">EN</button>
+          <button onclick="setLanguage('kn')" data-lang="kn" class="lang-btn h-9 px-2 rounded-lg text-[11px] font-extrabold transition">ಕನ್ನಡ</button>
+          <button onclick="setLanguage('hi')" data-lang="hi" class="lang-btn h-9 px-2 rounded-lg text-[11px] font-extrabold transition">हिंदी</button>
+        </div>
+
+        <!-- Role Toggle -->
+        <button id="hdr-role-btn" onclick="toggleRoleMode()" class="h-10 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-extrabold flex items-center gap-1.5 shadow-sm transition">
+          <i id="hdr-role-icon" data-lucide="lock" class="w-3.5 h-3.5"></i>
+          <span id="hdr-role-text">Staff Mode</span>
+        </button>
+
+        <!-- Reset Demo Data -->
+        <button onclick="openResetModal()" title="Reset Demo Data" class="h-10 w-10 rounded-xl bg-slate-800 hover:bg-rose-600/80 border border-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Desktop / Tablet Navigation Tabs -->
+    <nav class="hidden md:block bg-rail-950/70 border-t border-slate-800/80">
+      <div class="max-w-7xl mx-auto px-6 flex items-center justify-between py-2">
+        <div class="flex items-center gap-2">
+          <button data-tab="checkin" onclick="switchTab('checkin')" class="nav-desktop h-12 px-4 rounded-xl text-sm font-bold flex items-center gap-2 transition">
+            <i data-lucide="zap" class="w-4 h-4"></i>
+            <span data-i18n="navCheckIn">Fast Check-In</span>
+          </button>
+          <button data-tab="checkout" onclick="switchTab('checkout')" class="nav-desktop h-12 px-4 rounded-xl text-sm font-bold flex items-center gap-2 transition">
+            <i data-lucide="scan-line" class="w-4 h-4"></i>
+            <span data-i18n="navCheckout">Checkout / Release</span>
+            <span id="badge-active-desktop" class="bg-blue-500 text-white text-xs font-black px-2 py-0.5 rounded-full">3</span>
+          </button>
+          <button data-tab="racks" onclick="switchTab('racks')" class="nav-desktop h-12 px-4 rounded-xl text-sm font-bold flex items-center gap-2 transition">
+            <i data-lucide="layout-grid" class="w-4 h-4"></i>
+            <span data-i18n="navRacks">Smart Rack Map</span>
+            <span id="badge-occupancy-desktop" class="text-[11px] font-bold text-slate-400">4/40</span>
+          </button>
+          <button data-tab="owner" onclick="openOwnerTab()" class="nav-desktop h-12 px-4 rounded-xl text-sm font-bold flex items-center gap-2 transition">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span data-i18n="navOwner">Owner Console</span>
+          </button>
+        </div>
+        <div class="text-xs text-slate-400 font-semibold flex items-center gap-2">
+          <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span>8-Sec Rush-Hour Mode • Offline Ready</span>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 no-print">
+
+    <!-- ==================== TAB 1: ULTRA-FAST CHECK-IN ==================== -->
+    <section id="tab-checkin" class="tab-panel space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left: 8-Second Streamlined Check-In Form -->
+        <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+            <div>
+              <h1 data-i18n="checkInTitle" class="text-lg sm:text-xl font-black text-slate-900">8-Second Rush-Hour Check-In</h1>
+              <p data-i18n="checkInSub" class="text-xs sm:text-sm text-slate-500">Name + Phone + Bag Count → Instant QR Slip &amp; Auto Rack Slots</p>
+            </div>
+            <div class="bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600">
+              Next Token: <span id="ci-next-token" class="text-slate-950 font-black">RV-2405</span>
+            </div>
+          </div>
+
+          <form id="checkin-form" onsubmit="submitCheckIn(event)" class="space-y-5">
+            <!-- Minimal Required Fields: Name & 10-digit Mobile -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  <span data-i18n="lblPassengerName">Passenger Name</span> <span class="text-rose-500">*</span>
+                </label>
+                <input id="ci-name" type="text" required placeholder="e.g. Suresh Kulkarni" class="w-full h-12 px-3.5 rounded-xl border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-slate-900 text-sm font-semibold outline-none transition" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  <span data-i18n="lblMobile">Mobile Number</span> <span class="text-rose-500">*</span>
+                </label>
+                <div class="relative">
+                  <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">+91</span>
+                  <input id="ci-mobile" type="tel" inputmode="numeric" maxlength="10" required placeholder="9876543210" class="w-full h-12 pl-12 pr-3.5 rounded-xl border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-slate-900 text-sm font-bold tracking-wider outline-none transition" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Optional Quick-Tap ID Proof Chips -->
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                <span data-i18n="lblIdProof">ID Proof Type</span> <span class="text-slate-400 font-medium normal-case">(Optional Quick-Tap)</span>
+              </label>
+              <div id="ci-id-chips" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button type="button" data-idproof="None" onclick="selectIdChip('None')" class="id-chip h-12 rounded-xl border-2 text-xs font-extrabold transition">None</button>
+                <button type="button" data-idproof="DL" onclick="selectIdChip('DL')" class="id-chip h-12 rounded-xl border-2 text-xs font-extrabold transition">Driving License (DL)</button>
+                <button type="button" data-idproof="Voter ID" onclick="selectIdChip('Voter ID')" class="id-chip h-12 rounded-xl border-2 text-xs font-extrabold transition">Voter ID</button>
+                <button type="button" data-idproof="Passport" onclick="selectIdChip('Passport')" class="id-chip h-12 rounded-xl border-2 text-xs font-extrabold transition">Passport</button>
+              </div>
+            </div>
+
+            <!-- Quick +/- Bag Count by Type -->
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 data-i18n="lblBagTypes" class="text-sm font-extrabold text-slate-900">Bag Count &amp; Types</h2>
+                  <p class="text-[11px] text-slate-500">Tap + / - to add luggage under one Master Token</p>
+                </div>
+                <span class="bg-rail-900 text-white text-xs font-black px-3 py-1 rounded-lg">
+                  Total: <span id="ci-total-bags-badge">1</span> Bag(s)
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <!-- Suitcase -->
+                <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-extrabold text-slate-900">Suitcase</p>
+                    <p class="text-[10px] text-slate-500">Trolley / Strolley</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="adjustBagCount('Suitcase', -1)" class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-black text-lg flex items-center justify-center transition">-</button>
+                    <span id="cnt-Suitcase" class="w-6 text-center font-black text-base text-slate-950">1</span>
+                    <button type="button" onclick="adjustBagCount('Suitcase', 1)" class="w-11 h-11 rounded-xl bg-rail-900 hover:bg-slate-800 text-white font-black text-lg flex items-center justify-center transition">+</button>
+                  </div>
+                </div>
+
+                <!-- Backpack -->
+                <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-extrabold text-slate-900">Backpack</p>
+                    <p class="text-[10px] text-slate-500">Duffel / Shoulder</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="adjustBagCount('Backpack', -1)" class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-black text-lg flex items-center justify-center transition">-</button>
+                    <span id="cnt-Backpack" class="w-6 text-center font-black text-base text-slate-950">0</span>
+                    <button type="button" onclick="adjustBagCount('Backpack', 1)" class="w-11 h-11 rounded-xl bg-rail-900 hover:bg-slate-800 text-white font-black text-lg flex items-center justify-center transition">+</button>
+                  </div>
+                </div>
+
+                <!-- Parcel -->
+                <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-extrabold text-slate-900">Parcel</p>
+                    <p class="text-[10px] text-slate-500">Box / Carton / Sack</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="adjustBagCount('Parcel', -1)" class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-black text-lg flex items-center justify-center transition">-</button>
+                    <span id="cnt-Parcel" class="w-6 text-center font-black text-base text-slate-950">0</span>
+                    <button type="button" onclick="adjustBagCount('Parcel', 1)" class="w-11 h-11 rounded-xl bg-rail-900 hover:bg-slate-800 text-white font-black text-lg flex items-center justify-center transition">+</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Storage Zone Selector & Auto-Assigned Slots Preview -->
+            <div class="space-y-2.5">
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                <span data-i18n="lblSelectZone">Storage Zone (Auto-Assigns Next Free Slots)</span>
+              </label>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button type="button" data-zone="A" onclick="selectCheckInZone('A')" class="zone-btn p-3 rounded-xl border-2 text-left transition">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-black">Zone A — Standard</span>
+                    <span id="z-free-A" class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">17 Free</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-0.5">Racks A-01 to A-20</p>
+                </button>
+                <button type="button" data-zone="B" onclick="selectCheckInZone('B')" class="zone-btn p-3 rounded-xl border-2 text-left transition">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-black">Zone B — Heavy/Floor</span>
+                    <span id="z-free-B" class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">9 Free</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-0.5">Slots B-01 to B-10</p>
+                </button>
+                <button type="button" data-zone="C" onclick="selectCheckInZone('C')" class="zone-btn p-3 rounded-xl border-2 text-left transition">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-black">Zone C — Quick-Pick</span>
+                    <span id="z-free-C" class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">10 Free</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-0.5">Express C-01 to C-10</p>
+                </button>
+              </div>
+
+              <!-- Live Auto-Assigned Slots Pill Bar -->
+              <div class="bg-blue-50 border border-blue-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-bold text-blue-900">Auto-Assigned Rack Slots:</span>
+                <div id="ci-assigned-preview" class="flex flex-wrap gap-1.5">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Mandatory Luggage Properly Locked Toggle -->
+            <div class="border-2 border-amber-200 bg-amber-50/70 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                  <i data-lucide="lock" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <p class="text-xs font-extrabold text-amber-950 uppercase tracking-wider">Mandatory Railway Rule</p>
+                  <p class="text-[11px] text-amber-800">Confirm all bags are properly locked before accepting.</p>
+                </div>
+              </div>
+              <label class="flex items-center gap-3 cursor-pointer bg-white border border-amber-300 rounded-xl px-4 h-12 shrink-0">
+                <input id="ci-locked-check" type="checkbox" class="w-5 h-5 accent-emerald-600 rounded" />
+                <span data-i18n="lblLockedConfirm" class="text-xs font-extrabold text-slate-900">Luggage Properly Locked</span>
+              </label>
+            </div>
+
+            <!-- Submit CTA -->
+            <button type="submit" class="w-full h-14 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white rounded-xl font-black text-base shadow-md flex items-center justify-center gap-2 transition">
+              <i data-lucide="qr-code" class="w-5 h-5"></i>
+              <span data-i18n="btnGenerateSlip">Generate Claim Slip &amp; Rack Tags</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Right: Active Slab Tariff & Live Summary -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="flex items-center gap-2 mb-3">
+              <i data-lucide="indian-rupee" class="w-5 h-5 text-emerald-600"></i>
+              <h2 class="font-extrabold text-slate-900">Indian Railways Slab Tariff</h2>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 mb-3">
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <p class="text-[10px] font-bold uppercase text-slate-500">First 24 Hours</p>
+                <p class="text-xl font-black text-slate-950 mt-0.5">₹<span id="ci-rate-first">15</span><span class="text-xs font-semibold text-slate-500">/bag</span></p>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <p class="text-[10px] font-bold uppercase text-slate-500">Each Extra 24h</p>
+                <p class="text-xl font-black text-slate-950 mt-0.5">₹<span id="ci-rate-extra">20</span><span class="text-xs font-semibold text-slate-500">/bag</span></p>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-500 mb-3">
+              Grace period: <strong id="ci-grace-display">30 mins</strong> • Lost-slip fee: <strong>₹<span id="ci-penalty-display">20</span></strong>
+            </p>
+            <div class="bg-rail-900 text-white rounded-xl p-4 flex items-center justify-between">
+              <div>
+                <p class="text-xs text-slate-300 font-semibold">Est. First 24h (<span id="ci-est-bag-count">1</span> bag)</p>
+                <p class="text-[11px] text-slate-400">Payable at release</p>
+              </div>
+              <div class="text-2xl font-black text-emerald-400">₹<span id="ci-est-total">15</span></div>
+            </div>
+          </div>
+
+          <!-- Quick Shift Snapshot -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Counter Quick Stats</h3>
+            <div class="grid grid-cols-2 gap-2.5 text-center">
+              <div class="bg-blue-50 border border-blue-200 rounded-xl p-3">
+                <p class="text-[10px] font-bold uppercase text-blue-700">Bags on Rack</p>
+                <p id="ci-stat-stored" class="text-2xl font-black text-blue-950 mt-0.5">4</p>
+              </div>
+              <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                <p class="text-[10px] font-bold uppercase text-emerald-700">Free Slots</p>
+                <p id="ci-stat-free" class="text-2xl font-black text-emerald-950 mt-0.5">36</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: FAST CHECKOUT / RELEASE ==================== -->
+    <section id="tab-checkout" class="tab-panel hidden space-y-4">
+      <!-- Search & Simulate QR Bar -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="co-search" type="text" oninput="renderCheckoutList()" placeholder="Search Token (RV-2401), Mobile, Passenger Name, or Slot (A-01)..." class="w-full h-12 pl-11 pr-4 rounded-xl border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-slate-900 text-sm font-semibold outline-none" />
+        </div>
+        <button onclick="simulateQrScanDemo()" class="h-12 px-5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm flex items-center justify-center gap-2 shrink-0 shadow-sm transition">
+          <i data-lucide="scan-line" class="w-4 h-4"></i>
+          <span>Simulate QR Scan</span>
+        </button>
+      </div>
+
+      <!-- Two-Column Workspace -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left: Active Bookings List -->
+        <div class="lg:col-span-5 space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <h2 data-i18n="lblActiveBookings" class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Active Stored Bookings</h2>
+            <span id="co-list-count" class="text-xs font-bold text-slate-500">3 active</span>
+          </div>
+          <div id="co-active-list" class="space-y-2.5 max-h-[680px] overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Right: Detailed Release Panel -->
+        <div class="lg:col-span-7">
+          <div id="co-detail-panel" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: LIVE 40-SLOT SMART RACK MAP ==================== -->
+    <section id="tab-racks" class="tab-panel hidden space-y-4">
+      <!-- Live Occupancy Summary -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase text-slate-500">Free Slots</p>
+            <p id="rack-kpi-free" class="text-2xl font-black text-emerald-600">36</p>
+          </div>
+          <span class="w-3.5 h-3.5 rounded-full bg-emerald-500"></span>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase text-slate-500">Occupied</p>
+            <p id="rack-kpi-occ" class="text-2xl font-black text-blue-600">2</p>
+          </div>
+          <span class="w-3.5 h-3.5 rounded-full bg-blue-500"></span>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase text-slate-500">Overdue (&gt;24h)</p>
+            <p id="rack-kpi-overdue" class="text-2xl font-black text-amber-600">1</p>
+          </div>
+          <span class="w-3.5 h-3.5 rounded-full bg-amber-500"></span>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase text-slate-500">Long-Stay (&gt;72h)</p>
+            <p id="rack-kpi-unclaimed" class="text-2xl font-black text-rose-600">1</p>
+          </div>
+          <span class="w-3.5 h-3.5 rounded-full bg-rose-500"></span>
+        </div>
+      </div>
+
+      <!-- Zone Grids (A: 20, B: 10, C: 10) -->
+      <div id="rack-zones-container" class="space-y-5"></div>
+    </section>
+
+    <!-- ==================== TAB 4: OWNER / CONTRACTOR CONSOLE ==================== -->
+    <section id="tab-owner" class="tab-panel hidden space-y-5">
+      <!-- Top Action Bar -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h2 data-i18n="ownerTitle" class="text-lg font-black text-slate-900">Owner / Contractor Console</h2>
+          <p class="text-xs text-slate-500">Shift handover reconciliation, anti-pilferage audit &amp; tariff settings</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="owner-shift-select" onchange="changeShiftFromOwner(this.value)" class="h-12 px-3 rounded-xl border border-slate-300 bg-slate-50 text-xs font-extrabold outline-none">
+            <option value="Morning">Morning Shift (06:00 - 14:00)</option>
+            <option value="Evening">Evening Shift (14:00 - 22:00)</option>
+            <option value="Night">Night Shift (22:00 - 06:00)</option>
+          </select>
+          <button onclick="sendWhatsAppShiftReport()" class="h-12 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp Report
+          </button>
+          <button onclick="exportShiftCSV()" class="h-12 px-4 bg-rail-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-4 h-4"></i> Export CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Shift Handover KPIs -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200">
+          <p class="text-[10px] font-bold uppercase text-slate-500">Active Bags on Rack</p>
+          <p id="own-active-bags" class="text-2xl font-black text-amber-600 mt-1">4</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200">
+          <p class="text-[10px] font-bold uppercase text-slate-500">Today's Check-Ins</p>
+          <p id="own-checkins" class="text-2xl font-black text-blue-700 mt-1">4</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200">
+          <p class="text-[10px] font-bold uppercase text-slate-500">Today's Check-Outs</p>
+          <p id="own-checkouts" class="text-2xl font-black text-emerald-700 mt-1">2</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200">
+          <p class="text-[10px] font-bold uppercase text-slate-500">Cash Collected</p>
+          <p class="text-2xl font-black text-emerald-700 mt-1">₹<span id="own-cash">0</span></p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200">
+          <p class="text-[10px] font-bold uppercase text-slate-500">UPI Collected</p>
+          <p class="text-2xl font-black text-indigo-700 mt-1">₹<span id="own-upi">0</span></p>
+        </div>
+        <div class="bg-rail-900 text-white rounded-2xl p-4">
+          <p class="text-[10px] font-bold uppercase text-slate-300">Total Revenue</p>
+          <p class="text-2xl font-black text-emerald-400 mt-1">₹<span id="own-grand">0</span></p>
+        </div>
+      </div>
+
+      <!-- Shift Ledger + Anti-Pilferage Audit Log -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Completed Transactions -->
+        <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+            <h3 class="font-extrabold text-sm text-slate-900">Shift Checkout Ledger</h3>
+            <span id="own-tx-count" class="text-xs font-bold text-slate-500">1 transaction</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold uppercase text-slate-500">
+                  <th class="py-2.5 px-3">Token &amp; Slots</th>
+                  <th class="py-2.5 px-3">Passenger</th>
+                  <th class="py-2.5 px-3">Duration</th>
+                  <th class="py-2.5 px-3">Mode</th>
+                  <th class="py-2.5 px-3 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="own-tx-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Anti-Pilferage Audit Log -->
+        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="shield-alert" class="w-4 h-4 text-rose-600"></i>
+              <h3 class="font-extrabold text-sm text-slate-900">Anti-Pilferage Audit Log</h3>
+            </div>
+            <span id="own-audit-count" class="text-xs font-bold text-rose-600">1 event</span>
+          </div>
+          <div id="own-audit-list" class="divide-y divide-slate-100 max-h-80 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <!-- Live Settings -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="font-extrabold text-base text-slate-900">Counter &amp; Tariff Settings</h3>
+            <p class="text-xs text-slate-500">Updates apply instantly to check-in, checkout, and thermal slips</p>
+          </div>
+          <button onclick="openResetModal()" class="h-11 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Demo Data
+          </button>
+        </div>
+        <form onsubmit="saveOwnerSettings(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Station &amp; Counter Name</label>
+            <input id="set-station" type="text" required class="w-full h-12 px-3 rounded-xl border border-slate-300 text-sm font-semibold outline-none focus:border-slate-900" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Merchant UPI ID (Dynamic QR)</label>
+            <input id="set-upi" type="text" required class="w-full h-12 px-3 rounded-xl border border-slate-300 text-sm font-semibold outline-none focus:border-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">First 24h Rate (₹/bag)</label>
+            <input id="set-first" type="number" min="1" required class="w-full h-12 px-3 rounded-xl border border-slate-300 text-sm font-bold outline-none focus:border-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Extra 24h Rate (₹/bag)</label>
+            <input id="set-extra" type="number" min="1" required class="w-full h-12 px-3 rounded-xl border border-slate-300 text-sm font-bold outline-none focus:border-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Grace Period (mins)</label>
+            <input id="set-grace" type="number" min="0" max="180" required class="w-full h-12 px-3 rounded-xl border border-slate-300 text-sm font-bold outline-none focus:border-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Lost-Slip Fee (₹)</label>
+            <input id="set-penalty" type="number" min="0" required class="w-full h-12 px-3 rounded-xl border border-slate-300 text-sm font-bold outline-none focus:border-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Owner PIN (4 digits)</label>
+            <input id="set-pin" type="text" inputmode="numeric" maxlength="4" required class="w-full h-12 px-3 rounded-xl border border-slate-300 text-sm font-bold tracking-widest outline-none focus:border-slate-900" />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-3 flex items-end justify-end">
+            <button type="submit" class="h-12 px-6 bg-rail-900 hover:bg-slate-800 text-white rounded-xl font-bold text-sm transition">
+              Save All Settings
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MOBILE BOTTOM NAVIGATION ==================== -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] no-print">
+    <div class="grid grid-cols-4 h-16">
+      <button data-tab="checkin" onclick="switchTab('checkin')" class="nav-mobile flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold">
+        <i data-lucide="zap" class="w-5 h-5"></i>
+        <span data-i18n="navCheckInShort">Check-In</span>
+      </button>
+      <button data-tab="checkout" onclick="switchTab('checkout')" class="nav-mobile relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold">
+        <i data-lucide="scan-line" class="w-5 h-5"></i>
+        <span data-i18n="navCheckoutShort">Checkout</span>
+        <span id="badge-active-mobile" class="absolute top-1 right-3 bg-blue-600 text-white text-[9px] font-black px-1.5 rounded-full">3</span>
+      </button>
+      <button data-tab="racks" onclick="switchTab('racks')" class="nav-mobile flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold">
+        <i data-lucide="layout-grid" class="w-5 h-5"></i>
+        <span data-i18n="navRacksShort">Racks</span>
+      </button>
+      <button data-tab="owner" onclick="openOwnerTab()" class="nav-mobile flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold">
+        <i data-lucide="shield-check" class="w-5 h-5"></i>
+        <span data-i18n="navOwnerShort">Owner</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODAL: DUAL SLIP & RACK TAGS ==================== -->
+  <div id="modal-slip" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden my-auto">
+      <div class="bg-rail-900 text-white px-5 py-3.5 flex items-center justify-between no-print">
+        <div class="flex items-center gap-2">
+          <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400"></i>
+          <h3 class="font-extrabold text-sm">Dual Slip &amp; Luggage Tags Ready</h3>
+        </div>
+        <button onclick="closeModal('modal-slip')" class="p-1.5 hover:bg-slate-800 rounded-lg">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Printable Thermal Area -->
+      <div id="print-dual-slip" class="p-4 sm:p-5 space-y-4 max-h-[68vh] overflow-y-auto bg-white">
+        <!-- Customer Claim Slip -->
+        <div class="border-2 border-dashed border-slate-400 rounded-xl p-4 text-center">
+          <p id="slip-station" class="text-xs font-black uppercase tracking-wider text-slate-800"></p>
+          <p class="text-[10px] font-bold uppercase text-slate-500 mt-0.5">Customer Claim Slip (Keep Safe)</p>
+          <div id="slip-master-qr" class="my-3 flex justify-center"></div>
+          <div id="slip-token" class="text-2xl font-black text-slate-950 tracking-tight"></div>
+          <div class="mt-2 inline-flex items-center gap-2 bg-amber-100 text-amber-950 border border-amber-300 px-3 py-1 rounded-lg text-xs font-extrabold">
+            <span>LOST-SLIP PIN:</span>
+            <span id="slip-pin" class="text-sm tracking-widest"></span>
+          </div>
+          <div id="slip-details-grid" class="mt-3 pt-3 border-t border-slate-200 grid grid-cols-2 gap-y-1 text-left text-xs"></div>
+        </div>
+
+        <!-- Individual Luggage Rack Tags -->
+        <div id="slip-tags-container" class="space-y-3"></div>
+      </div>
+
+      <!-- Actions -->
+      <div class="px-5 pb-5 pt-2 space-y-2 no-print bg-slate-50 border-t border-slate-200">
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="printElement('print-dual-slip')" class="h-12 bg-rail-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="printer" class="w-4 h-4"></i> Print Thermal (80mm)
+          </button>
+          <a id="slip-wa-link" href="#" target="_blank" rel="noopener noreferrer" class="h-12 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="message-circle" class="w-4 h-4"></i> Send WhatsApp Slip
+          </a>
+        </div>
+        <button onclick="closeModal('modal-slip')" class="w-full h-12 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 rounded-xl font-bold text-xs transition">
+          Done / Next Passenger
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CHECKOUT RECEIPT ==================== -->
+  <div id="modal-receipt" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="bg-emerald-700 text-white px-5 py-3.5 flex items-center justify-between no-print">
+        <div class="flex items-center gap-2">
+          <i data-lucide="check-circle" class="w-5 h-5"></i>
+          <h3 class="font-extrabold text-sm">Luggage Released — Paid</h3>
+        </div>
+        <button onclick="closeModal('modal-receipt')" class="p-1.5 hover:bg-emerald-800 rounded-lg">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="print-checkout-receipt" class="p-5 text-center space-y-3"></div>
+      <div class="px-5 pb-5 grid grid-cols-2 gap-2 no-print">
+        <button onclick="printElement('print-checkout-receipt')" class="h-12 bg-rail-900 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">
+          <i data-lucide="printer" class="w-4 h-4"></i> Print Receipt
+        </button>
+        <button onclick="closeModal('modal-receipt')" class="h-12 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-xs">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: OWNER PIN GATE ==================== -->
+  <div id="modal-owner-pin" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xs w-full p-5 text-center space-y-4">
+      <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+        <i data-lucide="shield-check" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h3 class="font-black text-slate-900 text-base">Owner / Contractor Access</h3>
+        <p class="text-xs text-slate-500 mt-1">Enter 4-digit Owner PIN to unlock ledger &amp; settings</p>
+        <p class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1 px-2 mt-2 inline-block">Demo PIN: 1234</p>
+      </div>
+      <input id="owner-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" onkeydown="if(event.key==='Enter') verifyOwnerPin()" class="w-full h-12 text-center text-2xl font-black tracking-[0.5em] rounded-xl border-2 border-slate-300 focus:border-slate-900 outline-none" />
+      <p id="owner-pin-err" class="hidden text-xs font-bold text-rose-600">Incorrect PIN. Try 1234.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="closeModal('modal-owner-pin')" class="h-12 rounded-xl bg-slate-100 font-bold text-xs text-slate-700">Cancel</button>
+        <button onclick="verifyOwnerPin()" class="h-12 rounded-xl bg-rail-900 text-white font-bold text-xs">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SLOT INSPECTOR & TRANSFER ==================== -->
+  <div id="modal-slot" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="bg-rail-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 id="slot-modal-title" class="font-extrabold text-sm">Slot Inspector</h3>
+        <button onclick="closeModal('modal-slot')" class="p-1.5 hover:bg-slate-800 rounded-lg">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="slot-modal-body" class="p-5 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RESET DEMO CONFIRM ==================== -->
+  <div id="modal-reset" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-5 text-center space-y-4">
+      <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+        <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h3 class="font-black text-slate-900 text-base">Reset Demo Data?</h3>
+        <p class="text-xs text-slate-500 mt-1">Restores the pre-seeded fresh 2-bag booking, 28h overdue booking, 76h long-stay booking, completed UPI checkout, and audit log.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="closeModal('modal-reset')" class="h-12 rounded-xl bg-slate-100 font-bold text-xs text-slate-700">Cancel</button>
+        <button onclick="confirmResetDemo()" class="h-12 rounded-xl bg-rose-600 text-white font-bold text-xs">Yes, Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed top-20 right-4 z-50 transform translate-x-full opacity-0 transition-all duration-300 bg-rail-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2 text-xs sm:text-sm font-bold max-w-xs no-print">
+    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toast-msg">Done</span>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    const STORAGE_KEY = 'railvault_pro_v2_streamlined';
+
+    // 40-slot layout: Zone A (20), Zone B (10), Zone C (10)
+    const ZONES = [
+      { id: 'A', label: 'Zone A — Standard Racks', prefix: 'A', count: 20 },
+      { id: 'B', label: 'Zone B — Heavy / Floor Parcels', prefix: 'B', count: 10 },
+      { id: 'C', label: 'Zone C — Quick-Pick / Express', prefix: 'C', count: 10 }
+    ];
+
+    const I18N = {
+      en: {
+        navCheckIn: 'Fast Check-In', navCheckInShort: 'Check-In',
+        navCheckout: 'Checkout / Release', navCheckoutShort: 'Checkout',
+        navRacks: 'Smart Rack Map', navRacksShort: 'Racks',
+        navOwner: 'Owner Console', navOwnerShort: 'Owner',
+        checkInTitle: '8-Second Rush-Hour Check-In',
+        checkInSub: 'Name + Phone + Bag Count → Instant QR Slip & Auto Rack Slots',
+        lblPassengerName: 'Passenger Name', lblMobile: 'Mobile Number',
+        lblIdProof: 'ID Proof Type', lblBagTypes: 'Bag Count & Types',
+        lblSelectZone: 'Storage Zone (Auto-Assigns Next Free Slots)',
+        lblLockedConfirm: 'Luggage Properly Locked',
+        btnGenerateSlip: 'Generate Claim Slip & Rack Tags',
+        lblActiveBookings: 'Active Stored Bookings',
+        ownerTitle: 'Owner / Contractor Console'
+      },
+      kn: {
+        navCheckIn: 'ವೇಗದ ಚೆಕ್-ಇನ್', navCheckInShort: 'ಚೆಕ್-ಇನ್',
+        navCheckout: 'ಚೆಕ್-ಔಟ್ / ಬಿಡುಗಡೆ', navCheckoutShort: 'ಬಿಡುಗಡೆ',
+        navRacks: 'ರ್ಯಾಕ್ ನಕ್ಷೆ', navRacksShort: 'ರ್ಯಾಕ್',
+        navOwner: 'ಮಾಲೀಕರ ವಿಭಾಗ', navOwnerShort: 'ಮಾಲೀಕರು',
+        checkInTitle: '8-ಸೆಕೆಂಡ್ ವೇಗದ ಲಗೇಜ್ ಚೆಕ್-ಇನ್',
+        checkInSub: 'ಹೆಸರು + ಫೋನ್ + ಬ್ಯಾಗ್ ಸಂಖ್ಯೆ → ತಕ್ಷಣ QR ಸ್ಲಿಪ್',
+        lblPassengerName: 'ಪ್ರಯಾಣಿಕರ ಹೆಸರು', lblMobile: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ',
+        lblIdProof: 'ಗುರುತಿನ ಚೀಟಿ', lblBagTypes: 'ಬ್ಯಾಗ್ ಸಂಖ್ಯೆ ಮತ್ತು ವಿಧ',
+        lblSelectZone: 'ರ್ಯಾಕ್ ವಲಯ (ಸ್ವಯಂಚಾಲಿತ ಸ್ಲಾಟ್)',
+        lblLockedConfirm: 'ಲಗೇಜ್ ಸರಿಯಾಗಿ ಲಾಕ್ ಮಾಡಲಾಗಿದೆ',
+        btnGenerateSlip: 'ಸ್ಲಿಪ್ ಮತ್ತು ರ್ಯಾಕ್ ಟ್ಯಾಗ್ ರಚಿಸಿ',
+        lblActiveBookings: 'ಸಕ್ರಿಯ ಬುಕಿಂಗ್‌ಗಳು',
+        ownerTitle: 'ಮಾಲೀಕರ / ಗುತ್ತಿಗೆದಾರರ ಲೆಕ್ಕಪತ್ರ ವಿಭಾಗ'
+      },
+      hi: {
+        navCheckIn: 'फास्ट चेक-इन', navCheckInShort: 'चेक-इन',
+        navCheckout: 'चेक-आउट / रिलीज़', navCheckoutShort: 'चेक-आउट',
+        navRacks: 'रैक मैप', navRacksShort: 'रैक',
+        navOwner: 'ओनर कंसोल', navOwnerShort: 'ओनर',
+        checkInTitle: '8-सेकंड फास्ट लगेज चेक-इन',
+        checkInSub: 'नाम + मोबाइल + बैग संख्या → तुरंत QR स्लिप और रैक स्लॉट',
+        lblPassengerName: 'यात्री का नाम', lblMobile: 'मोबाइल नंबर',
+        lblIdProof: 'आईडी प्रूफ प्रकार', lblBagTypes: 'बैग संख्या और प्रकार',
+        lblSelectZone: 'स्टोरेज ज़ोन (ऑटो रैक स्लॉट)',
+        lblLockedConfirm: 'सामान ठीक से लॉक है',
+        btnGenerateSlip: 'क्लेम स्लिप और रैक टैग बनाएं',
+        lblActiveBookings: 'सक्रिय बुकिंग',
+        ownerTitle: 'ओनर / कॉन्ट्रैक्टर ऑडिट कंसोल'
+      }
+    };
+
+    let state = null;
+    let currentTab = 'checkin';
+    let currentLang = 'en';
+    let isOwnerUnlocked = false;
+
+    // Check-In Draft State (Streamlined — No PNR, No Photo)
+    let checkInDraft = {
+      idProof: 'None',
+      zone: 'A',
+      counts: { Suitcase: 1, Backpack: 0, Parcel: 0 }
+    };
+
+    // Checkout Draft State
+    let selectedCheckoutId = null;
+    let checkoutDraft = {
+      selectedBagIds: [],
+      lostSlipMode: false,
+      enteredPin: '',
+      paymentMode: 'UPI',
+      cashTendered: '',
+      overrideEnabled: false,
+      overrideAmount: ''
+    };
+
+    /* -------------------- SEED DATA (NO PNR, NO PHOTOS) -------------------- */
+    function createSeedState() {
+      const now = Date.now();
+      const hr = 3600 * 1000;
+      return {
+        settings: {
+          stationName: 'Belagavi Railway Station — Cloakroom #1',
+          merchantUpi: 'cloakroom.bgm@upi',
+          first24hRate: 15,
+          extra24hRate: 20,
+          graceMinutes: 30,
+          lostSlipPenalty: 20,
+          ownerPin: '1234',
+          activeShift: 'Morning',
+          staffName: 'Counter Staff #1',
+          nextTokenNum: 2405
+        },
+        bookings: [
+          {
+            id: 'bk_2401',
+            tokenId: 'RV-2401',
+            name: 'Ramesh Kulkarni',
+            mobile: '9845123456',
+            idProof: 'DL',
+            lockedVerified: true,
+            pin: '4821',
+            checkInTime: now - (3 * hr + 15 * 60000),
+            bags: [
+              { id: 'bg_1', zone: 'A', slot: 'A-01', type: 'Suitcase', status: 'stored' },
+              { id: 'bg_2', zone: 'A', slot: 'A-02', type: 'Backpack', status: 'stored' }
+            ]
+          },
+          {
+            id: 'bk_2402',
+            tokenId: 'RV-2402',
+            name: 'Priya Deshmukh',
+            mobile: '9900456789',
+            idProof: 'Voter ID',
+            lockedVerified: true,
+            pin: '7394',
+            checkInTime: now - (28 * hr + 10 * 60000),
+            bags: [
+              { id: 'bg_3', zone: 'A', slot: 'A-05', type: 'Suitcase', status: 'stored' }
+            ]
+          },
+          {
+            id: 'bk_2403',
+            tokenId: 'RV-2403',
+            name: 'Vikram Patil',
+            mobile: '9741098765',
+            idProof: 'None',
+            lockedVerified: true,
+            pin: '1956',
+            checkInTime: now - (76 * hr + 20 * 60000),
+            bags: [
+              { id: 'bg_4', zone: 'B', slot: 'B-01', type: 'Parcel', status: 'stored' }
+            ]
+          }
+        ],
+        transactions: [
+          {
+            id: 'tx_1',
+            tokenId: 'RV-2400',
+            name: 'Sandeep Rao',
+            mobile: '9880112233',
+            slots: ['A-03', 'A-04'],
+            bagCount: 2,
+            durationMs: 6 * hr,
+            amount: 30,
+            paymentMode: 'UPI',
+            shift: 'Morning',
+            lostSlip: false,
+            timestamp: now - (2 * hr)
+          }
+        ],
+        auditLogs: [
+          {
+            id: 'au_1',
+            type: 'SLOT_TRANSFER',
+            severity: 'info',
+            shift: 'Morning',
+            message: 'Transferred RV-2403 parcel from A-06 → B-01 (Heavy floor rack)',
+            timestamp: now - (3 * hr)
+          }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          state = JSON.parse(raw);
+          return;
+        }
+      } catch (err) {
+        console.error('localStorage read error:', err);
+      }
+      state = createSeedState();
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.error('localStorage write error:', err);
+      }
+    }
+
+    function addAuditLog(type, severity, message) {
+      state.auditLogs.unshift({
+        id: 'au_' + Date.now(),
+        type,
+        severity,
+        shift: state.settings.activeShift,
+        message,
+        timestamp: Date.now()
+      });
+    }
+
+    /* -------------------- HELPERS -------------------- */
+    function getAllSlotsForZone(zoneId) {
+      const z = ZONES.find(x => x.id === zoneId);
+      const list = [];
+      for (let i = 1; i <= z.count; i++) {
+        list.push(`${z.prefix}-${String(i).padStart(2, '0')}`);
+      }
+      return list;
+    }
+
+    function getOccupiedSlotsMap() {
+      const map = {};
+      state.bookings.forEach(bk => {
+        bk.bags.forEach(bg => {
+          if (bg.status === 'stored') {
+            map[bg.slot] = { booking: bk, bag: bg };
+          }
+        });
+      });
+      return map;
+    }
+
+    function getFreeSlotsForZone(zoneId) {
+      const occ = getOccupiedSlotsMap();
+      return getAllSlotsForZone(zoneId).filter(s => !occ[s]);
+    }
+
+    function getActiveBookings() {
+      return state.bookings.filter(bk => bk.bags.some(b => b.status === 'stored'));
+    }
+
+    function getStoredBagCount() {
+      let c = 0;
+      state.bookings.forEach(bk => bk.bags.forEach(b => { if (b.status === 'stored') c++; }));
+      return c;
+    }
+
+    function getDraftTotalBags() {
+      return checkInDraft.counts.Suitcase + checkInDraft.counts.Backpack + checkInDraft.counts.Parcel;
+    }
+
+    function calculateSlabFee(checkInTime, bagCount, now = Date.now()) {
+      const elapsedMs = Math.max(0, now - checkInTime);
+      const totalMins = elapsedMs / 60000;
+      const graceMins = Number(state.settings.graceMinutes) || 0;
+      const effectiveMins = Math.max(0, totalMins - graceMins);
+      const effectiveHours = effectiveMins / 60;
+      const extraDays = effectiveHours <= 24 ? 0 : Math.ceil((effectiveHours - 24) / 24);
+      const firstRate = Number(state.settings.first24hRate);
+      const extraRate = Number(state.settings.extra24hRate);
+      const perBag = firstRate + (extraDays * extraRate);
+      return {
+        elapsedMs,
+        extraDays,
+        perBag,
+        baseTotal: perBag * bagCount
+      };
+    }
+
+    function formatDuration(ms) {
+      const mins = Math.max(1, Math.floor(ms / 60000));
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return h > 0 ? `${h}h ${m}m` : `${m}m`;
+    }
+
+    function formatTime(ts) {
+      return new Date(ts).toLocaleString('en-IN', {
+        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true
+      });
+    }
+
+    function getDurationStatus(checkInTime) {
+      const hrs = (Date.now() - checkInTime) / 3600000;
+      if (hrs >= 72) return { code: 'unclaimed', label: 'LONG-STAY >72h', badgeClass: 'bg-rose-100 text-rose-800 border-rose-300' };
+      if (hrs >= 24) return { code: 'overdue', label: 'OVERDUE >24h', badgeClass: 'bg-amber-100 text-amber-900 border-amber-300' };
+      return { code: 'normal', label: 'ACTIVE', badgeClass: 'bg-blue-100 text-blue-800 border-blue-200' };
+    }
+
+    function renderQR(containerEl, text, size = 120) {
+      containerEl.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(containerEl, {
+          text: String(text),
+          width: size,
+          height: size,
+          colorDark: '#0f172a',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } else {
+        containerEl.innerHTML = `
+          <svg width="${size}" height="${size}" viewBox="0 0 100 100" class="border border-slate-300 rounded-lg bg-white p-1">
+            <rect x="6" y="6" width="24" height="24" fill="none" stroke="#0f172a" stroke-width="5"/>
+            <rect x="13" y="13" width="10" height="10" fill="#0f172a"/>
+            <rect x="70" y="6" width="24" height="24" fill="none" stroke="#0f172a" stroke-width="5"/>
+            <rect x="77" y="13" width="10" height="10" fill="#0f172a"/>
+            <rect x="6" y="70" width="24" height="24" fill="none" stroke="#0f172a" stroke-width="5"/>
+            <rect x="13" y="77" width="10" height="10" fill="#0f172a"/>
+            <rect x="40" y="40" width="20" height="20" fill="#0f172a"/>
+            <rect x="70" y="70" width="12" height="12" fill="#0f172a"/>
+          </svg>
+        `;
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.remove('translate-x-full', 'opacity-0');
+      setTimeout(() => el.classList.add('translate-x-full', 'opacity-0'), 2800);
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function printElement(elId) {
+      document.querySelectorAll('.print-active').forEach(x => x.classList.remove('print-active'));
+      const target = document.getElementById(elId);
+      if (target) {
+        target.classList.add('print-active');
+        window.print();
+        setTimeout(() => target.classList.remove('print-active'), 500);
+      }
+    }
+
+    /* -------------------- HEADER, LANGUAGE & ROLE -------------------- */
+    function setLanguage(lang) {
+      currentLang = lang;
+      const dict = I18N[lang] || I18N.en;
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        const active = btn.dataset.lang === lang;
+        btn.className = `lang-btn h-9 px-2 rounded-lg text-[11px] font-extrabold transition ${
+          active ? 'bg-white text-slate-950 shadow-sm' : 'text-slate-300 hover:text-white'
+        }`;
+      });
+    }
+
+    function updateHeaderUI() {
+      document.getElementById('hdr-station-name').textContent = state.settings.stationName;
+      document.getElementById('hdr-shift-label').textContent = `${state.settings.activeShift} Shift`;
+      const activeCount = getActiveBookings().length;
+      const storedBags = getStoredBagCount();
+      document.getElementById('badge-active-desktop').textContent = activeCount;
+      document.getElementById('badge-active-mobile').textContent = activeCount;
+      document.getElementById('badge-occupancy-desktop').textContent = `${storedBags}/40`;
+
+      const roleBtn = document.getElementById('hdr-role-btn');
+      const roleText = document.getElementById('hdr-role-text');
+      const roleIcon = document.getElementById('hdr-role-icon');
+      if (isOwnerUnlocked) {
+        roleBtn.className = 'h-10 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold flex items-center gap-1.5 shadow-sm transition';
+        roleText.textContent = 'Owner Mode';
+        roleIcon.setAttribute('data-lucide', 'unlock');
+      } else {
+        roleBtn.className = 'h-10 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-extrabold flex items-center gap-1.5 shadow-sm transition';
+        roleText.textContent = 'Staff Mode';
+        roleIcon.setAttribute('data-lucide', 'lock');
+      }
+      lucide.createIcons();
+    }
+
+    function updateNetworkUI() {
+      const online = navigator.onLine;
+      const pill = document.getElementById('hdr-network-pill');
+      const dot = document.getElementById('hdr-network-dot');
+      const txt = document.getElementById('hdr-network-text');
+      if (online) {
+        pill.className = 'h-10 px-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        txt.textContent = 'Online';
+      } else {
+        pill.className = 'h-10 px-2.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[11px] font-bold flex items-center gap-1.5';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        txt.textContent = 'Offline Mode';
+      }
+    }
+
+    function cycleShift() {
+      const shifts = ['Morning', 'Evening', 'Night'];
+      const idx = (shifts.indexOf(state.settings.activeShift) + 1) % shifts.length;
+      state.settings.activeShift = shifts[idx];
+      saveState();
+      updateHeaderUI();
+      if (currentTab === 'owner') renderOwnerDashboard();
+      showToast(`Switched to ${state.settings.activeShift} Shift`);
+    }
+
+    function toggleRoleMode() {
+      if (isOwnerUnlocked) {
+        isOwnerUnlocked = false;
+        updateHeaderUI();
+        if (currentTab === 'owner') switchTab('checkin');
+        showToast('Switched to Staff Counter Mode');
+      } else {
+        document.getElementById('owner-pin-input').value = '';
+        document.getElementById('owner-pin-err').classList.add('hidden');
+        document.getElementById('modal-owner-pin').classList.remove('hidden');
+        setTimeout(() => document.getElementById('owner-pin-input').focus(), 80);
+        lucide.createIcons();
+      }
+    }
+
+    function openOwnerTab() {
+      if (isOwnerUnlocked) switchTab('owner');
+      else toggleRoleMode();
+    }
+
+    function verifyOwnerPin() {
+      const val = document.getElementById('owner-pin-input').value.trim();
+      if (val === state.settings.ownerPin) {
+        isOwnerUnlocked = true;
+        closeModal('modal-owner-pin');
+        updateHeaderUI();
+        switchTab('owner');
+        showToast('Owner Console Unlocked');
+      } else {
+        document.getElementById('owner-pin-err').classList.remove('hidden');
+      }
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-desktop').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `nav-desktop h-12 px-4 rounded-xl text-sm font-bold flex items-center gap-2 transition ${
+          active ? 'bg-white text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+        }`;
+      });
+      document.querySelectorAll('.nav-mobile').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `nav-mobile relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold ${
+          active ? 'text-slate-950 bg-slate-100' : 'text-slate-400'
+        }`;
+      });
+
+      if (tab === 'checkin') renderCheckInTab();
+      if (tab === 'checkout') renderCheckoutTab();
+      if (tab === 'racks') renderRackMap();
+      if (tab === 'owner') renderOwnerDashboard();
+      lucide.createIcons();
+    }
+
+    /* -------------------- TAB 1: ULTRA-FAST CHECK-IN -------------------- */
+    function selectIdChip(idType) {
+      checkInDraft.idProof = idType;
+      renderCheckInTab();
+    }
+
+    function selectCheckInZone(zoneId) {
+      checkInDraft.zone = zoneId;
+      renderCheckInTab();
+    }
+
+    function adjustBagCount(type, delta) {
+      const next = Math.max(0, checkInDraft.counts[type] + delta);
+      const newTotal = getDraftTotalBags() - checkInDraft.counts[type] + next;
+      if (newTotal < 1) {
+        showToast('At least 1 bag is required');
+        return;
+      }
+      const freeInZone = getFreeSlotsForZone(checkInDraft.zone).length;
+      if (newTotal > freeInZone) {
+        showToast(`Only ${freeInZone} free slot(s) left in Zone ${checkInDraft.zone}`);
+        return;
+      }
+      checkInDraft.counts[type] = next;
+      renderCheckInTab();
+    }
+
+    function renderCheckInTab() {
+      document.getElementById('ci-next-token').textContent = `RV-${state.settings.nextTokenNum}`;
+      document.getElementById('ci-rate-first').textContent = state.settings.first24hRate;
+      document.getElementById('ci-rate-extra').textContent = state.settings.extra24hRate;
+      document.getElementById('ci-grace-display').textContent = `${state.settings.graceMinutes} mins`;
+      document.getElementById('ci-penalty-display').textContent = state.settings.lostSlipPenalty;
+
+      // ID Proof Chips
+      document.querySelectorAll('.id-chip').forEach(btn => {
+        const active = btn.dataset.idproof === checkInDraft.idProof;
+        btn.className = `id-chip h-12 rounded-xl border-2 text-xs font-extrabold transition ${
+          active
+            ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
+            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-400'
+        }`;
+      });
+
+      // Bag Counts
+      document.getElementById('cnt-Suitcase').textContent = checkInDraft.counts.Suitcase;
+      document.getElementById('cnt-Backpack').textContent = checkInDraft.counts.Backpack;
+      document.getElementById('cnt-Parcel').textContent = checkInDraft.counts.Parcel;
+      const totalBags = getDraftTotalBags();
+      document.getElementById('ci-total-bags-badge').textContent = totalBags;
+      document.getElementById('ci-est-bag-count').textContent = totalBags;
+      document.getElementById('ci-est-total').textContent = totalBags * state.settings.first24hRate;
+
+      // Zone buttons & free counts
+      ZONES.forEach(z => {
+        const free = getFreeSlotsForZone(z.id).length;
+        const badge = document.getElementById(`z-free-${z.id}`);
+        if (badge) {
+          badge.textContent = `${free} Free`;
+          badge.className = `text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
+            free > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'
+          }`;
+        }
+      });
+
+      document.querySelectorAll('.zone-btn').forEach(btn => {
+        const active = btn.dataset.zone === checkInDraft.zone;
+        btn.className = `zone-btn p-3 rounded-xl border-2 text-left transition ${
+          active
+            ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-600/15'
+            : 'border-slate-200 bg-white hover:border-slate-400'
+        }`;
+      });
+
+      // Auto-assigned slot preview
+      const freeSlots = getFreeSlotsForZone(checkInDraft.zone);
+      const assigned = freeSlots.slice(0, totalBags);
+      const previewEl = document.getElementById('ci-assigned-preview');
+      if (assigned.length < totalBags) {
+        previewEl.innerHTML = `<span class="text-xs font-extrabold text-rose-600">Not enough free slots in Zone ${checkInDraft.zone}</span>`;
+      } else {
+        previewEl.innerHTML = assigned.map(s => `
+          <span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-black">${s}</span>
+        `).join('');
+      }
+
+      // Quick stats
+      const stored = getStoredBagCount();
+      document.getElementById('ci-stat-stored').textContent = stored;
+      document.getElementById('ci-stat-free').textContent = 40 - stored;
+    }
+
+    function submitCheckIn(e) {
+      e.preventDefault();
+      if (!document.getElementById('ci-locked-check').checked) {
+        showToast('Confirm that luggage is properly locked');
+        return;
+      }
+      const mobile = document.getElementById('ci-mobile').value.replace(/\D/g, '');
+      if (mobile.length !== 10) {
+        showToast('Enter a valid 10-digit mobile number');
+        return;
+      }
+      const totalBags = getDraftTotalBags();
+      const freeSlots = getFreeSlotsForZone(checkInDraft.zone);
+      if (freeSlots.length < totalBags) {
+        showToast(`Not enough free slots in Zone ${checkInDraft.zone}`);
+        return;
+      }
+
+      // Expand counts into individual bag objects
+      const bagTypes = [];
+      ['Suitcase', 'Backpack', 'Parcel'].forEach(t => {
+        for (let i = 0; i < checkInDraft.counts[t]; i++) bagTypes.push(t);
+      });
+
+      const tokenId = `RV-${state.settings.nextTokenNum}`;
+      const pin = String(Math.floor(1000 + Math.random() * 9000));
+      const now = Date.now();
+
+      const newBooking = {
+        id: 'bk_' + now,
+        tokenId,
+        name: document.getElementById('ci-name').value.trim(),
+        mobile,
+        idProof: checkInDraft.idProof,
+        lockedVerified: true,
+        pin,
+        checkInTime: now,
+        bags: bagTypes.map((type, i) => ({
+          id: `bg_${now}_${i}`,
+          zone: checkInDraft.zone,
+          slot: freeSlots[i],
+          type,
+          status: 'stored'
+        }))
+      };
+
+      state.bookings.unshift(newBooking);
+      state.settings.nextTokenNum += 1;
+      saveState();
+
+      // Reset form & draft
+      document.getElementById('checkin-form').reset();
+      checkInDraft = { idProof: 'None', zone: 'A', counts: { Suitcase: 1, Backpack: 0, Parcel: 0 } };
+      updateHeaderUI();
+      renderCheckInTab();
+      openDualSlipModal(newBooking);
+      showToast(`Checked in ${tokenId} (${newBooking.bags.length} bag${newBooking.bags.length > 1 ? 's' : ''})`);
+    }
+
+    function openDualSlipModal(bk) {
+      document.getElementById('slip-station').textContent = state.settings.stationName;
+      document.getElementById('slip-token').textContent = bk.tokenId;
+      document.getElementById('slip-pin').textContent = bk.pin;
+
+      const storedBags = bk.bags.filter(b => b.status === 'stored');
+      const slotsList = storedBags.map(b => b.slot).join(', ');
+      document.getElementById('slip-details-grid').innerHTML = `
+        <span class="text-slate-500">Passenger:</span><span class="font-bold text-right truncate">${bk.name}</span>
+        <span class="text-slate-500">Mobile:</span><span class="font-bold text-right">+91 ${bk.mobile}</span>
+        <span class="text-slate-500">ID Proof:</span><span class="font-bold text-right">${bk.idProof}</span>
+        <span class="text-slate-500">Rack Slots:</span><span class="font-black text-right text-blue-700">${slotsList}</span>
+        <span class="text-slate-500">Check-In:</span><span class="font-bold text-right">${formatTime(bk.checkInTime)}</span>
+      `;
+
+      renderQR(document.getElementById('slip-master-qr'), bk.tokenId, 118);
+
+      // Individual Luggage Rack Tags
+      const tagsContainer = document.getElementById('slip-tags-container');
+      tagsContainer.innerHTML = storedBags.map((bag, i) => `
+        <div class="border-2 border-slate-900 rounded-xl p-3 bg-slate-50 flex items-center justify-between gap-3">
+          <div class="text-left">
+            <p class="text-[10px] font-extrabold uppercase tracking-widest text-slate-500">✂ Luggage Tag ${i + 1} of ${storedBags.length}</p>
+            <p class="text-3xl font-black text-slate-950 leading-tight mt-0.5">${bag.slot}</p>
+            <p class="text-xs font-extrabold text-slate-700 mt-0.5">${bk.tokenId} • ${bag.type}</p>
+          </div>
+          <div id="tag-qr-${bag.id}" class="shrink-0 bg-white p-1 rounded-lg border border-slate-200"></div>
+        </div>
+      `).join('');
+
+      storedBags.forEach(bag => {
+        const el = document.getElementById(`tag-qr-${bag.id}`);
+        if (el) renderQR(el, `${bk.tokenId}|${bag.slot}`, 68);
+      });
+
+      const waMsg = encodeURIComponent(
+        `*${state.settings.stationName}*\n` +
+        `Digital Cloakroom Slip\n` +
+        `--------------------------\n` +
+        `Token ID: *${bk.tokenId}*\n` +
+        `Passenger: ${bk.name}\n` +
+        `Rack Slots: *${slotsList}*\n` +
+        `Check-In: ${formatTime(bk.checkInTime)}\n` +
+        `Lost-Slip PIN: *${bk.pin}*\n` +
+        `--------------------------\n` +
+        `Show this slip at counter for fast release.`
+      );
+      document.getElementById('slip-wa-link').href = `https://wa.me/91${bk.mobile}?text=${waMsg}`;
+
+      document.getElementById('modal-slip').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    /* -------------------- TAB 2: FAST CHECKOUT / RELEASE -------------------- */
+    function renderCheckoutTab() {
+      renderCheckoutList();
+      const active = getActiveBookings();
+      if (!selectedCheckoutId || !active.some(b => b.id === selectedCheckoutId)) {
+        if (active.length > 0) selectCheckoutBooking(active[0].id);
+        else renderCheckoutDetail();
+      } else {
+        renderCheckoutDetail();
+      }
+    }
+
+    function renderCheckoutList() {
+      const q = (document.getElementById('co-search').value || '').trim().toLowerCase();
+      const active = getActiveBookings();
+      const filtered = active.filter(bk => {
+        const slotsStr = bk.bags.filter(b => b.status === 'stored').map(b => b.slot).join(' ').toLowerCase();
+        return !q ||
+          bk.tokenId.toLowerCase().includes(q) ||
+          bk.mobile.includes(q) ||
+          bk.name.toLowerCase().includes(q) ||
+          slotsStr.includes(q);
+      });
+
+      document.getElementById('co-list-count').textContent = `${filtered.length} active`;
+      const listEl = document.getElementById('co-active-list');
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center">
+            <p class="font-bold text-slate-700 text-sm">No matching active bookings</p>
+            <p class="text-xs text-slate-400 mt-1">Clear search or check in a new passenger.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(bk => {
+        const storedBags = bk.bags.filter(b => b.status === 'stored');
+        const st = getDurationStatus(bk.checkInTime);
+        const dur = formatDuration(Date.now() - bk.checkInTime);
+        const isSelected = bk.id === selectedCheckoutId;
+        return `
+          <button onclick="selectCheckoutBooking('${bk.id}')" class="w-full text-left bg-white rounded-2xl p-3.5 border-2 transition ${
+            isSelected ? 'border-slate-900 shadow-md ring-2 ring-slate-900/10' : 'border-slate-200 hover:border-slate-400'
+          }">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-black text-base text-slate-950">${bk.tokenId}</span>
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg border ${st.badgeClass}">${dur} • ${st.label}</span>
+            </div>
+            <p class="text-xs font-bold text-slate-700 mt-1">${bk.name} • +91 ${bk.mobile}</p>
+            <div class="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+              <span>ID: <strong>${bk.idProof}</strong></span>
+              <span class="font-extrabold text-blue-700">${storedBags.length} Bag${storedBags.length > 1 ? 's' : ''}: ${storedBags.map(b => b.slot).join(', ')}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCheckoutBooking(bookingId) {
+      selectedCheckoutId = bookingId;
+      const bk = state.bookings.find(b => b.id === bookingId);
+      const storedIds = bk ? bk.bags.filter(b => b.status === 'stored').map(b => b.id) : [];
+      checkoutDraft = {
+        selectedBagIds: storedIds,
+        lostSlipMode: false,
+        enteredPin: '',
+        paymentMode: 'UPI',
+        cashTendered: '',
+        overrideEnabled: false,
+        overrideAmount: ''
+      };
+      renderCheckoutList();
+      renderCheckoutDetail();
+    }
+
+    function renderCheckoutDetail() {
+      const panel = document.getElementById('co-detail-panel');
+      const bk = state.bookings.find(b => b.id === selectedCheckoutId);
+      if (!bk || !bk.bags.some(b => b.status === 'stored')) {
+        panel.innerHTML = `
+          <div class="py-12 text-center text-slate-400">
+            <i data-lucide="package-open" class="w-10 h-10 mx-auto mb-2 text-slate-300"></i>
+            <p class="font-bold text-slate-600">Select an active booking to release luggage</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      const storedBags = bk.bags.filter(b => b.status === 'stored');
+      const selectedCount = checkoutDraft.selectedBagIds.length;
+      const fee = calculateSlabFee(bk.checkInTime, selectedCount);
+      const penalty = checkoutDraft.lostSlipMode ? Number(state.settings.lostSlipPenalty) : 0;
+      const computedTotal = fee.baseTotal + penalty;
+      const finalPayable = checkoutDraft.overrideEnabled && checkoutDraft.overrideAmount !== ''
+        ? Math.max(0, Number(checkoutDraft.overrideAmount))
+        : computedTotal;
+
+      const pinValid = !checkoutDraft.lostSlipMode || checkoutDraft.enteredPin === bk.pin;
+      const st = getDurationStatus(bk.checkInTime);
+      const cashNum = Number(checkoutDraft.cashTendered) || 0;
+      const changeDue = Math.max(0, cashNum - finalPayable);
+
+      panel.innerHTML = `
+        <div class="space-y-4">
+          <!-- Header (No PNR, No Photo) -->
+          <div class="pb-3 border-b border-slate-100 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-xl font-black text-slate-950">${bk.tokenId}</h2>
+                <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg border ${st.badgeClass}">${formatDuration(fee.elapsedMs)} • ${st.label}</span>
+              </div>
+              <p class="text-sm font-bold text-slate-800 mt-1">${bk.name} • +91 ${bk.mobile}</p>
+              <p class="text-xs text-slate-500">ID: <strong>${bk.idProof}</strong> • Checked In: ${formatTime(bk.checkInTime)}</p>
+            </div>
+            <button onclick="openDualSlipModal(state.bookings.find(x=>x.id==='${bk.id}'))" class="h-10 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> Reprint Slip
+            </button>
+          </div>
+
+          <!-- Partial Bag Release Checkboxes -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Select Bags to Release (${selectedCount}/${storedBags.length})</p>
+              <span class="text-[11px] font-semibold text-blue-600">Partial Release Supported</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${storedBags.map(bag => {
+                const checked = checkoutDraft.selectedBagIds.includes(bag.id);
+                return `
+                  <label class="flex items-center justify-between p-3 rounded-xl border-2 cursor-pointer transition ${
+                    checked ? 'border-blue-600 bg-blue-50/60' : 'border-slate-200 bg-white'
+                  }">
+                    <div class="flex items-center gap-2.5">
+                      <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleReleaseBag('${bag.id}')" class="w-5 h-5 accent-blue-600 rounded" />
+                      <div>
+                        <p class="text-sm font-black text-slate-900">Slot ${bag.slot}</p>
+                        <p class="text-[11px] text-slate-500">${bag.type} • Zone ${bag.zone}</p>
+                      </div>
+                    </div>
+                    <span class="text-xs font-extrabold text-slate-700">₹${fee.perBag}</span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Lost-Slip Security Protocol (PIN Only — No Photo) -->
+          <div class="rounded-xl border-2 ${checkoutDraft.lostSlipMode ? 'border-rose-300 bg-rose-50/60' : 'border-slate-200 bg-slate-50'} p-3.5 space-y-2.5">
+            <label class="flex items-center justify-between cursor-pointer">
+              <div class="flex items-center gap-2">
+                <i data-lucide="shield-alert" class="w-4 h-4 ${checkoutDraft.lostSlipMode ? 'text-rose-600' : 'text-slate-500'}"></i>
+                <span class="text-xs font-extrabold text-slate-900">Lost Slip? Verify 4-Digit PIN (+₹${state.settings.lostSlipPenalty} Fee)</span>
+              </div>
+              <input type="checkbox" ${checkoutDraft.lostSlipMode ? 'checked' : ''} onchange="toggleLostSlipMode(this.checked)" class="w-5 h-5 accent-rose-600 rounded" />
+            </label>
+            ${checkoutDraft.lostSlipMode ? `
+              <div class="pt-2 border-t border-rose-200 flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <input type="text" inputmode="numeric" maxlength="4" value="${checkoutDraft.enteredPin}" oninput="updateLostSlipPin(this.value)" placeholder="4-digit PIN (Demo: ${bk.pin})" class="flex-1 h-12 px-3 rounded-xl border ${pinValid ? 'border-emerald-500 bg-emerald-50' : 'border-rose-300 bg-white'} text-sm font-black tracking-widest outline-none" />
+                <span class="text-xs font-extrabold ${pinValid ? 'text-emerald-700' : 'text-rose-700'}">
+                  ${pinValid ? '✓ PIN Verified' : 'Check Passenger WhatsApp PIN'}
+                </span>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Itemized Slab Tariff -->
+          <div class="bg-slate-900 text-white rounded-2xl p-4 space-y-2">
+            <div class="flex justify-between text-xs text-slate-300">
+              <span>${selectedCount} Bag${selectedCount !== 1 ? 's' : ''} × (₹${state.settings.first24hRate} 1st 24h${fee.extraDays > 0 ? ` + ${fee.extraDays}×₹${state.settings.extra24hRate} extra` : ''})</span>
+              <span class="font-bold">₹${fee.baseTotal}</span>
+            </div>
+            ${penalty > 0 ? `
+              <div class="flex justify-between text-xs text-rose-300">
+                <span>Lost-Slip Fee</span>
+                <span class="font-bold">+ ₹${penalty}</span>
+              </div>
+            ` : ''}
+            <div class="pt-2 border-t border-slate-700 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-bold uppercase text-slate-400">Total Payable</p>
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-amber-300 cursor-pointer mt-0.5">
+                  <input type="checkbox" ${checkoutDraft.overrideEnabled ? 'checked' : ''} onchange="toggleFeeOverride(this.checked)" class="accent-amber-400" />
+                  Manual Fee Override (Audit Logged)
+                </label>
+              </div>
+              <div class="text-right">
+                ${checkoutDraft.overrideEnabled ? `
+                  <input type="number" min="0" value="${checkoutDraft.overrideAmount}" oninput="updateOverrideAmount(this.value)" placeholder="${computedTotal}" class="w-24 h-11 px-2 rounded-lg bg-slate-800 border border-amber-400 text-right text-lg font-black text-amber-300 outline-none" />
+                ` : `<span class="text-3xl font-black text-emerald-400">₹${finalPayable}</span>`}
+              </div>
+            </div>
+          </div>
+
+          <!-- Payment Collection: Dynamic UPI QR or Cash Change Calculator -->
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="setCheckoutPaymentMode('UPI')" class="h-12 rounded-xl text-xs font-extrabold border-2 transition ${checkoutDraft.paymentMode === 'UPI' ? 'bg-indigo-50 border-indigo-600 text-indigo-800' : 'bg-white border-slate-200 text-slate-600'}">
+                📱 Dynamic UPI QR
+              </button>
+              <button type="button" onclick="setCheckoutPaymentMode('CASH')" class="h-12 rounded-xl text-xs font-extrabold border-2 transition ${checkoutDraft.paymentMode === 'CASH' ? 'bg-emerald-50 border-emerald-600 text-emerald-800' : 'bg-white border-slate-200 text-slate-600'}">
+                💵 Cash + Change Calc
+              </button>
+            </div>
+
+            ${checkoutDraft.paymentMode === 'UPI' ? `
+              <div class="border border-indigo-200 bg-indigo-50/40 rounded-xl p-3.5 flex items-center gap-4">
+                <div id="co-upi-qr" class="bg-white p-1.5 rounded-xl border border-indigo-200 shrink-0"></div>
+                <div class="text-xs space-y-1">
+                  <p class="font-extrabold text-indigo-950">Scan to Pay ₹${finalPayable}</p>
+                  <p class="text-slate-600">UPI ID: <strong>${state.settings.merchantUpi}</strong></p>
+                  <p class="text-[11px] text-slate-500">Exact bill amount pre-filled in UPI app.</p>
+                </div>
+              </div>
+            ` : `
+              <div class="border border-emerald-200 bg-emerald-50/40 rounded-xl p-3.5 space-y-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-slate-700 shrink-0">Cash Received: ₹</span>
+                  <input type="number" min="0" value="${checkoutDraft.cashTendered}" oninput="updateCashTendered(this.value)" placeholder="${finalPayable}" class="flex-1 h-11 px-3 rounded-lg border border-slate-300 bg-white font-black text-sm outline-none" />
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${[20, 50, 100, 200, 500].map(amt => `
+                    <button type="button" onclick="updateCashTendered(${amt})" class="h-10 px-3 rounded-lg bg-white border border-slate-300 hover:border-emerald-600 text-xs font-extrabold text-slate-800">₹${amt}</button>
+                  `).join('')}
+                </div>
+                <div class="flex items-center justify-between pt-1 text-xs font-extrabold">
+                  <span class="text-slate-600">Change to Return:</span>
+                  <span class="text-base text-emerald-700">₹${changeDue}</span>
+                </div>
+              </div>
+            `}
+          </div>
+
+          <!-- Complete Release CTA -->
+          <button
+            onclick="completeRelease()"
+            ${selectedCount === 0 || !pinValid ? 'disabled' : ''}
+            class="w-full h-14 rounded-xl font-black text-base shadow-md flex items-center justify-center gap-2 transition ${
+              selectedCount === 0 || !pinValid
+                ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                : 'bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.99]'
+            }"
+          >
+            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+            <span>Complete Release (${selectedCount} Bag${selectedCount !== 1 ? 's' : ''}) • ₹${finalPayable}</span>
+          </button>
+        </div>
+      `;
+
+      if (checkoutDraft.paymentMode === 'UPI') {
+        const upiStr = `upi://pay?pa=${encodeURIComponent(state.settings.merchantUpi)}&pn=${encodeURIComponent(state.settings.stationName)}&am=${finalPayable}&cu=INR&tn=${encodeURIComponent(bk.tokenId)}`;
+        const qrEl = document.getElementById('co-upi-qr');
+        if (qrEl) renderQR(qrEl, upiStr, 92);
+      }
+
+      lucide.createIcons();
+    }
+
+    function toggleReleaseBag(bagId) {
+      if (checkoutDraft.selectedBagIds.includes(bagId)) {
+        checkoutDraft.selectedBagIds = checkoutDraft.selectedBagIds.filter(id => id !== bagId);
+      } else {
+        checkoutDraft.selectedBagIds.push(bagId);
+      }
+      renderCheckoutDetail();
+    }
+
+    function toggleLostSlipMode(checked) {
+      checkoutDraft.lostSlipMode = checked;
+      checkoutDraft.enteredPin = '';
+      renderCheckoutDetail();
+    }
+
+    function updateLostSlipPin(val) {
+      checkoutDraft.enteredPin = val.replace(/\D/g, '');
+      renderCheckoutDetail();
+    }
+
+    function toggleFeeOverride(checked) {
+      checkoutDraft.overrideEnabled = checked;
+      if (!checked) checkoutDraft.overrideAmount = '';
+      renderCheckoutDetail();
+    }
+
+    function updateOverrideAmount(val) {
+      checkoutDraft.overrideAmount = val;
+      renderCheckoutDetail();
+    }
+
+    function setCheckoutPaymentMode(mode) {
+      checkoutDraft.paymentMode = mode;
+      renderCheckoutDetail();
+    }
+
+    function updateCashTendered(val) {
+      checkoutDraft.cashTendered = val;
+      renderCheckoutDetail();
+    }
+
+    function completeRelease() {
+      const bk = state.bookings.find(b => b.id === selectedCheckoutId);
+      if (!bk) return;
+
+      const selectedBags = bk.bags.filter(b => b.status === 'stored' && checkoutDraft.selectedBagIds.includes(b.id));
+      if (selectedBags.length === 0) return;
+
+      const remainingBefore = bk.bags.filter(b => b.status === 'stored').length;
+      const isPartial = selectedBags.length < remainingBefore;
+      const now = Date.now();
+      const fee = calculateSlabFee(bk.checkInTime, selectedBags.length, now);
+      const penalty = checkoutDraft.lostSlipMode ? Number(state.settings.lostSlipPenalty) : 0;
+      const computedTotal = fee.baseTotal + penalty;
+      const finalPayable = checkoutDraft.overrideEnabled && checkoutDraft.overrideAmount !== ''
+        ? Math.max(0, Number(checkoutDraft.overrideAmount))
+        : computedTotal;
+
+      selectedBags.forEach(b => { b.status = 'released'; b.releasedAt = now; });
+
+      const releasedSlots = selectedBags.map(b => b.slot);
+      const tx = {
+        id: 'tx_' + now,
+        tokenId: bk.tokenId,
+        name: bk.name,
+        mobile: bk.mobile,
+        slots: releasedSlots,
+        bagCount: selectedBags.length,
+        durationMs: fee.elapsedMs,
+        amount: finalPayable,
+        paymentMode: checkoutDraft.paymentMode,
+        shift: state.settings.activeShift,
+        lostSlip: checkoutDraft.lostSlipMode,
+        timestamp: now
+      };
+      state.transactions.unshift(tx);
+
+      if (checkoutDraft.lostSlipMode) {
+        addAuditLog('LOST_SLIP', 'warn', `Lost-Slip PIN verified on ${bk.tokenId} (${releasedSlots.join(', ')}) + ₹${penalty} fee`);
+      }
+      if (isPartial) {
+        addAuditLog('PARTIAL_RELEASE', 'info', `Partial release on ${bk.tokenId}: freed ${releasedSlots.join(', ')}; ${remainingBefore - selectedBags.length} bag(s) left`);
+      }
+      if (checkoutDraft.overrideEnabled && finalPayable !== computedTotal) {
+        addAuditLog('FEE_OVERRIDE', 'danger', `Manual fee override on ${bk.tokenId}: ₹${computedTotal} → ₹${finalPayable}`);
+      }
+
+      saveState();
+      updateHeaderUI();
+      showCheckoutReceiptModal(tx, isPartial);
+      renderCheckoutTab();
+      showToast(`Released ${releasedSlots.join(', ')} • ₹${finalPayable} (${tx.paymentMode})`);
+    }
+
+    function showCheckoutReceiptModal(tx, isPartial) {
+      document.getElementById('print-checkout-receipt').innerHTML = `
+        <p class="text-xs font-black uppercase text-slate-800">${state.settings.stationName}</p>
+        <p class="text-[10px] font-bold uppercase text-emerald-700">${isPartial ? 'Partial Release Receipt' : 'Final Checkout Receipt'}</p>
+        <div class="text-3xl font-black text-slate-950 py-1">₹${tx.amount}</div>
+        <div class="border-t border-b border-dashed border-slate-300 py-2.5 grid grid-cols-2 gap-y-1 text-left text-xs">
+          <span class="text-slate-500">Token ID:</span><span class="font-bold text-right">${tx.tokenId}</span>
+          <span class="text-slate-500">Passenger:</span><span class="font-bold text-right">${tx.name}</span>
+          <span class="text-slate-500">Released Slots:</span><span class="font-bold text-right">${tx.slots.join(', ')}</span>
+          <span class="text-slate-500">Duration:</span><span class="font-bold text-right">${formatDuration(tx.durationMs)}</span>
+          <span class="text-slate-500">Payment Mode:</span><span class="font-bold text-right">${tx.paymentMode}</span>
+          <span class="text-slate-500">Released At:</span><span class="font-bold text-right">${formatTime(tx.timestamp)}</span>
+        </div>
+        <p class="text-[11px] text-slate-500">Thank you for using RailVault Cloakroom.</p>
+      `;
+      document.getElementById('modal-receipt').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function simulateQrScanDemo() {
+      const active = getActiveBookings();
+      if (active.length === 0) {
+        showToast('No active bookings to scan');
+        return;
+      }
+      const nextIdx = (active.findIndex(b => b.id === selectedCheckoutId) + 1) % active.length;
+      const picked = active[nextIdx];
+      selectCheckoutBooking(picked.id);
+      showToast(`QR Scanned: ${picked.tokenId} (${picked.name})`);
+    }
+
+    /* -------------------- TAB 3: LIVE 40-SLOT SMART RACK MAP -------------------- */
+    function renderRackMap() {
+      const occ = getOccupiedSlotsMap();
+      let free = 0, normalOcc = 0, overdue = 0, unclaimed = 0;
+
+      const container = document.getElementById('rack-zones-container');
+      container.innerHTML = ZONES.map(zone => {
+        const slots = getAllSlotsForZone(zone.id);
+        const cards = slots.map(slotId => {
+          const entry = occ[slotId];
+          if (!entry) {
+            free++;
+            return `
+              <button onclick="clickFreeSlot('${zone.id}')" class="min-h-[76px] p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 hover:border-emerald-500 text-left flex flex-col justify-between transition">
+                <div class="flex items-center justify-between w-full">
+                  <span class="text-xs font-black text-emerald-950">${slotId}</span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                </div>
+                <span class="text-[10px] font-bold text-emerald-700">Free</span>
+              </button>
+            `;
+          }
+          const st = getDurationStatus(entry.booking.checkInTime);
+          let style = 'bg-blue-50 border-blue-300 text-blue-950';
+          let dot = 'bg-blue-500';
+          if (st.code === 'unclaimed') {
+            unclaimed++;
+            style = 'bg-rose-50 border-rose-400 text-rose-950';
+            dot = 'bg-rose-500';
+          } else if (st.code === 'overdue') {
+            overdue++;
+            style = 'bg-amber-50 border-amber-400 text-amber-950';
+            dot = 'bg-amber-500';
+          } else {
+            normalOcc++;
+          }
+          return `
+            <button onclick="openSlotInspector('${slotId}')" class="min-h-[76px] p-2.5 rounded-xl border-2 ${style} hover:shadow-md text-left flex flex-col justify-between transition">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-xs font-black">${slotId}</span>
+                <span class="w-2.5 h-2.5 rounded-full ${dot}"></span>
+              </div>
+              <div class="mt-1">
+                <p class="text-[11px] font-black truncate">${entry.booking.tokenId}</p>
+                <p class="text-[10px] font-semibold opacity-75 truncate">${formatDuration(Date.now() - entry.booking.checkInTime)}</p>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-extrabold text-sm text-slate-900">${zone.label}</h3>
+              <span class="text-xs font-bold text-slate-500">${zone.count} Slots</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-10 gap-2">
+              ${cards}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('rack-kpi-free').textContent = free;
+      document.getElementById('rack-kpi-occ').textContent = normalOcc;
+      document.getElementById('rack-kpi-overdue').textContent = overdue;
+      document.getElementById('rack-kpi-unclaimed').textContent = unclaimed;
+    }
+
+    function clickFreeSlot(zoneId) {
+      checkInDraft.zone = zoneId;
+      switchTab('checkin');
+      showToast(`Zone ${zoneId} selected for Check-In`);
+    }
+
+    function openSlotInspector(slotId) {
+      const occ = getOccupiedSlotsMap();
+      const entry = occ[slotId];
+      if (!entry) return;
+      const { booking, bag } = entry;
+      const st = getDurationStatus(booking.checkInTime);
+      const allFree = ZONES.flatMap(z => getFreeSlotsForZone(z.id));
+
+      document.getElementById('slot-modal-title').textContent = `Slot ${slotId} — ${booking.tokenId}`;
+      document.getElementById('slot-modal-body').innerHTML = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-black text-slate-900">${booking.name}</span>
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg border ${st.badgeClass}">${st.label}</span>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
+            <p>Mobile: <strong>+91 ${booking.mobile}</strong></p>
+            <p>ID Proof: <strong>${booking.idProof}</strong></p>
+            <p>Bag Type: <strong>${bag.type}</strong></p>
+            <p>Elapsed: <strong>${formatDuration(Date.now() - booking.checkInTime)}</strong></p>
+          </div>
+          <button onclick="closeModal('modal-slot'); selectedCheckoutId='${booking.id}'; switchTab('checkout');" class="w-full h-12 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">
+            <i data-lucide="scan-line" class="w-4 h-4"></i> Jump to Checkout / Release
+          </button>
+          <div class="pt-3 border-t border-slate-200 space-y-2">
+            <label class="block text-[11px] font-extrabold uppercase text-slate-600">Transfer Bag to Another Free Slot</label>
+            <div class="flex gap-2">
+              <select id="transfer-slot-select" class="flex-1 h-12 px-3 rounded-xl border border-slate-300 text-xs font-bold outline-none">
+                ${allFree.map(s => `<option value="${s}">${s}</option>`).join('')}
+              </select>
+              <button onclick="executeSlotTransfer('${booking.id}', '${bag.id}', '${slotId}')" class="h-12 px-4 bg-rail-900 text-white rounded-xl font-bold text-xs">Transfer</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modal-slot').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function executeSlotTransfer(bookingId, bagId, oldSlot) {
+      const newSlot = document.getElementById('transfer-slot-select').value;
+      if (!newSlot) return;
+      const bk = state.bookings.find(b => b.id === bookingId);
+      const bag = bk && bk.bags.find(x => x.id === bagId);
+      if (!bag) return;
+      bag.slot = newSlot;
+      bag.zone = newSlot.split('-')[0];
+      addAuditLog('SLOT_TRANSFER', 'info', `Transferred ${bk.tokenId} bag from ${oldSlot} → ${newSlot}`);
+      saveState();
+      closeModal('modal-slot');
+      renderRackMap();
+      showToast(`Transferred ${bk.tokenId}: ${oldSlot} → ${newSlot}`);
+    }
+
+    /* -------------------- TAB 4: OWNER / CONTRACTOR CONSOLE -------------------- */
+    function renderOwnerDashboard() {
+      document.getElementById('owner-shift-select').value = state.settings.activeShift;
+
+      let cash = 0, upi = 0, checkedOutBags = 0;
+      state.transactions.forEach(tx => {
+        if (tx.paymentMode === 'CASH') cash += tx.amount;
+        else upi += tx.amount;
+        checkedOutBags += tx.bagCount;
+      });
+      const totalCheckInBags = state.bookings.reduce((s, b) => s + b.bags.length, 0);
+      const activeBags = getStoredBagCount();
+
+      document.getElementById('own-active-bags').textContent = activeBags;
+      document.getElementById('own-checkins').textContent = totalCheckInBags;
+      document.getElementById('own-checkouts').textContent = checkedOutBags;
+      document.getElementById('own-cash').textContent = cash;
+      document.getElementById('own-upi').textContent = upi;
+      document.getElementById('own-grand').textContent = cash + upi;
+
+      // Transactions table
+      document.getElementById('own-tx-count').textContent = `${state.transactions.length} transaction${state.transactions.length !== 1 ? 's' : ''}`;
+      const tbody = document.getElementById('own-tx-tbody');
+      tbody.innerHTML = state.transactions.length === 0
+        ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">No checkout transactions yet.</td></tr>'
+        : state.transactions.map(tx => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3">
+              <p class="font-extrabold text-slate-900">${tx.tokenId}</p>
+              <p class="text-[10px] font-bold text-slate-500">${tx.slots.join(', ')}</p>
+            </td>
+            <td class="py-2.5 px-3 font-semibold text-slate-700">${tx.name}</td>
+            <td class="py-2.5 px-3 text-slate-600">${formatDuration(tx.durationMs)}</td>
+            <td class="py-2.5 px-3">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${tx.paymentMode === 'CASH' ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'}">${tx.paymentMode}</span>
+            </td>
+            <td class="py-2.5 px-3 text-right font-black text-slate-950">₹${tx.amount}</td>
+          </tr>
+        `).join('');
+
+      // Audit Log
+      document.getElementById('own-audit-count').textContent = `${state.auditLogs.length} event${state.auditLogs.length !== 1 ? 's' : ''}`;
+      const auditEl = document.getElementById('own-audit-list');
+      auditEl.innerHTML = state.auditLogs.map(log => {
+        const badge = log.severity === 'danger'
+          ? 'bg-rose-100 text-rose-800'
+          : (log.severity === 'warn' ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-800');
+        return `
+          <div class="p-3.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${badge}">${log.type.replace('_', ' ')}</span>
+              <span class="text-[10px] text-slate-400 font-semibold">${log.shift} Shift • ${formatTime(log.timestamp)}</span>
+            </div>
+            <p class="text-xs font-semibold text-slate-800">${log.message}</p>
+          </div>
+        `;
+      }).join('');
+
+      // Settings form
+      document.getElementById('set-station').value = state.settings.stationName;
+      document.getElementById('set-upi').value = state.settings.merchantUpi;
+      document.getElementById('set-first').value = state.settings.first24hRate;
+      document.getElementById('set-extra').value = state.settings.extra24hRate;
+      document.getElementById('set-grace').value = state.settings.graceMinutes;
+      document.getElementById('set-penalty').value = state.settings.lostSlipPenalty;
+      document.getElementById('set-pin').value = state.settings.ownerPin;
+    }
+
+    function changeShiftFromOwner(val) {
+      state.settings.activeShift = val;
+      saveState();
+      updateHeaderUI();
+      showToast(`Active shift set to ${val}`);
+    }
+
+    function saveOwnerSettings(e) {
+      e.preventDefault();
+      const pin = document.getElementById('set-pin').value.replace(/\D/g, '');
+      if (pin.length !== 4) {
+        showToast('Owner PIN must be exactly 4 digits');
+        return;
+      }
+      state.settings.stationName = document.getElementById('set-station').value.trim();
+      state.settings.merchantUpi = document.getElementById('set-upi').value.trim();
+      state.settings.first24hRate = Math.max(1, Number(document.getElementById('set-first').value));
+      state.settings.extra24hRate = Math.max(1, Number(document.getElementById('set-extra').value));
+      state.settings.graceMinutes = Math.max(0, Number(document.getElementById('set-grace').value));
+      state.settings.lostSlipPenalty = Math.max(0, Number(document.getElementById('set-penalty').value));
+      state.settings.ownerPin = pin;
+      saveState();
+      updateHeaderUI();
+      showToast('Settings saved');
+    }
+
+    function sendWhatsAppShiftReport() {
+      let cash = 0, upi = 0, released = 0;
+      state.transactions.forEach(tx => {
+        if (tx.paymentMode === 'CASH') cash += tx.amount; else upi += tx.amount;
+        released += tx.bagCount;
+      });
+      const msg = encodeURIComponent(
+        `*${state.settings.stationName}*\n` +
+        `Shift Handover Report (${state.settings.activeShift} Shift)\n` +
+        `--------------------------\n` +
+        `Active Bags on Rack: *${getStoredBagCount()}*\n` +
+        `Bags Checked Out: *${released}*\n` +
+        `Cash Collected: *₹${cash}*\n` +
+        `UPI Collected: *₹${upi}*\n` +
+        `Total Revenue: *₹${cash + upi}*\n` +
+        `Audit Flags: ${state.auditLogs.length}\n` +
+        `Generated: ${formatTime(Date.now())}`
+      );
+      window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
+    }
+
+    function exportShiftCSV() {
+      const headers = ['Token ID', 'Passenger', 'Mobile', 'Slots', 'Bags', 'Duration', 'Mode', 'Amount (INR)', 'Shift', 'Lost Slip', 'Released At'];
+      const rows = state.transactions.map(t => [
+        t.tokenId,
+        `"${t.name.replace(/"/g, '""')}"`,
+        t.mobile,
+        `"${t.slots.join(' ')}"`,
+        t.bagCount,
+        formatDuration(t.durationMs),
+        t.paymentMode,
+        t.amount,
+        t.shift,
+        t.lostSlip ? 'YES' : 'NO',
+        `"${formatTime(t.timestamp)}"`
+      ]);
+      const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `RailVault_Shift_${state.settings.activeShift}_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Shift CSV exported');
+    }
+
+    function openResetModal() {
+      document.getElementById('modal-reset').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function confirmResetDemo() {
+      state = createSeedState();
+      saveState();
+      selectedCheckoutId = null;
+      checkInDraft = { idProof: 'None', zone: 'A', counts: { Suitcase: 1, Backpack: 0, Parcel: 0 } };
+      closeModal('modal-reset');
+      updateHeaderUI();
+      if (currentTab === 'owner') renderOwnerDashboard();
+      else switchTab(currentTab);
+      showToast('Demo data restored');
+    }
+
+    /* -------------------- BOOTSTRAP -------------------- */
+    window.addEventListener('online', updateNetworkUI);
+    window.addEventListener('offline', updateNetworkUI);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      updateNetworkUI();
+      updateHeaderUI();
+      setLanguage('en');
+      switchTab('checkin');
+    });
+  </script>
+</body>
+</html>
